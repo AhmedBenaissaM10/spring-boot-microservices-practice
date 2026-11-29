@@ -1,25 +1,33 @@
 # Spring Boot Microservices Practice
 
-A learning project with two Spring Boot services that communicate over REST: a restaurant menu and an ordering service.
+A learning project with two Spring Boot business services (restaurant menu and ordering), an API gateway and Eureka service discovery.
 
 ## Architecture
 
 ```
-Client ──► Order Service (8082) ──REST──► Restaurant Service (8081)
-                │                                  │
-            order_db                         restaurant_db
+Client ──► API Gateway (8080) ──┬──► Restaurant Service (8081) ──► restaurant_db
+                                │              ▲
+                                │              │ REST
+                                └──► Order Service (8082) ──────► order_db
+
+Discovery Server (8761): services register here and look each other up by name
 ```
 
-Each service has its own database. Both databases run on one PostgreSQL container. A service never reads the other's database.
+Restaurant Service and Order Service each have their own database, both running on one PostgreSQL container. A service never reads the other's database.
 
 | Service | Port | Responsibility |
 |---|---|---|
+| `api-gateway` | 8080 | Single entry point for clients |
+| `discovery-server` | 8761 | Eureka service registry |
 | `restaurant-service` | 8081 | Manages menu items |
 | `order-service` | 8082 | Creates and reads orders |
 
+In Docker Compose, ports 8081 and 8082 are not published to the host.
+
 ## Tech stack
 
-- Java 21, Spring Boot
+- Java 21, Spring Boot 4.2.0, Spring Cloud 2026.0.0
+- Spring Cloud Gateway (Web MVC), Eureka, Spring Cloud LoadBalancer
 - Spring Web (`RestClient`), Spring Data JPA, Validation
 - PostgreSQL 16, Flyway
 - Lombok, Maven
@@ -32,6 +40,8 @@ Each service has its own database. Both databases run on one PostgreSQL containe
 ├── docker-compose.yml
 ├── postgres/
 │   └── init.sql
+├── discovery-server/
+├── api-gateway/
 ├── restaurant-service/
 └── order-service/
 ```
@@ -45,7 +55,9 @@ docker compose up -d --build
 docker compose ps
 ```
 
-The first build can take a while because Maven downloads the dependencies.
+The first build can take a while because Maven downloads the dependencies. On a slow connection, build one service at a time with `docker compose build <service-name>`.
+
+The Eureka dashboard is at `http://localhost:8761`. After startup or a service restart, discovery takes some time, so temporary 503 errors can happen.
 
 ```bash
 docker compose logs order-service            # read logs
@@ -57,7 +69,9 @@ docker compose down                          # stop, keeping the data
 
 ## API
 
-### Restaurant Service (`http://localhost:8081`)
+All requests go through the gateway at `http://localhost:8080`.
+
+### Restaurant Service
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -73,7 +87,7 @@ docker compose down                          # stop, keeping the data
 }
 ```
 
-### Order Service (`http://localhost:8082`)
+### Order Service
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -107,7 +121,7 @@ Example response:
 
 ## How the services communicate
 
-When an order is created, Order Service requests the menu item from Restaurant Service, checks that it is available, and saves the order using the returned price.
+When an order is created, Order Service finds Restaurant Service through Eureka and calls it directly, without going through the gateway. It requests the menu item, checks that it is available, and saves the order using the returned price.
 
 | Situation when creating an order | Status |
 |---|---|
@@ -126,27 +140,25 @@ Docker Compose sets these environment variables to override the local defaults:
 
 | Variable | Used by |
 |---|---|
-| `SPRING_DATASOURCE_URL` | Both services |
-| `SPRING_DATASOURCE_USERNAME` | Both services |
-| `SPRING_DATASOURCE_PASSWORD` | Both services |
-| `RESTAURANT_SERVICE_URL` | Order Service |
+| `SPRING_DATASOURCE_URL` | Restaurant and Order services |
+| `SPRING_DATASOURCE_USERNAME` | Restaurant and Order services |
+| `SPRING_DATASOURCE_PASSWORD` | Restaurant and Order services |
+| `EUREKA_URL` | Restaurant Service, Order Service and API Gateway |
+| `EUREKA_INSTANCE_IP` | Restaurant and Order services, if their config maps it to `eureka.instance.ip-address` |
+
+Order Service calls `http://restaurant-service` by default. The load balancer resolves that name.
 
 The database credentials in this project are for local development only.
 
 ## Run the services from an IDE
 
-1. Start only the database: `docker compose up -d postgres`
-2. Run `restaurant-service`, then `order-service`.
-
-If the full stack is already running, first stop the two application containers to free their ports:
-
-```bash
-docker compose stop restaurant-service order-service
-```
+1. Stop the application containers to free their ports:
+   `docker compose stop discovery-server restaurant-service order-service api-gateway`
+2. Start the database: `docker compose up -d postgres`
+3. Run `discovery-server`, then `restaurant-service`, `order-service` and `api-gateway`.
 
 ## Possible next steps
 
 - Automated tests
-- API gateway and service discovery
 - Authentication with JWT
 - A notification service with asynchronous messaging
