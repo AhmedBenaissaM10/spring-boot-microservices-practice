@@ -33,7 +33,7 @@ public class RestaurentClient {
             throw new ResourceNotFoundException("Menu item", id);
         } catch (HttpClientErrorException e) {
             throw new RuntimeException("Error fetching menu item: " + e.getMessage(), e);
-        } catch (ResourceAccessException | HttpServerErrorException e) {
+        }  catch (ResourceAccessException | HttpServerErrorException | IllegalStateException e) {
             throw new ServiceUnavailableException("Restaurant Service is unavailable", e);
         }
     }
