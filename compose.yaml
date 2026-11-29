@@ -1,4 +1,27 @@
 services:
+  postgres:
+      image: postgres:16-alpine
+      environment:
+        POSTGRES_USER: postgres
+        POSTGRES_PASSWORD: postgres
+
+      ports:
+        - "5432:5432"
+      volumes:
+        - test_data:/var/lib/postgresql/data
+        - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+      healthcheck:
+        test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+        interval: 5s
+        timeout: 5s
+        retries: 10
+
+  discovery-server:
+    build: ./discovery-server
+    image: discovery-server
+    ports:
+      - "8761:8761"
+
   restaurant-service:
     build: ./restaurant-service
     image: restaurant-service
@@ -6,11 +29,15 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/restaurant_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      EUREKA_INSTANCE_IP: restaurant-service
     ports:
       - "8081:8081"
     depends_on:
       postgres:
         condition: service_healthy
+      discovery-server:
+        condition: service_started
 
   order-service:
     build: ./order-service
@@ -21,26 +48,25 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/order_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
-      RESTAURANT_SERVICE_URL: http://restaurant-service:8081
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      EUREKA_INSTANCE_IP: order-service
     depends_on:
       postgres:
         condition: service_healthy
+      discovery-server:
+        condition: service_started
 
-  postgres:
-    image: postgres:16-alpine
+  api-gateway:
+    build: ./api-gateway
+    image: api-gateway
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-
+      EUREKA_URL: http://discovery-server:8761/eureka/
     ports:
-      - "5432:5432"
-    volumes:
-      - test_data:/var/lib/postgresql/data
-      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+      - "8080:8080"
+    depends_on:
+      discovery-server:
+        condition: service_started
+
+
 volumes:
   test_data:
