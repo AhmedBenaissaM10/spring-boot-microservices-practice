@@ -1,5 +1,8 @@
 package com.ahmed.restaurant_service;
 
+import com.ahmed.restaurant_service.dto.CreateMenuItemRequest;
+import com.ahmed.restaurant_service.dto.MenuItemResponse;
+
 public class MenuMapper {
     private MenuMapper() {
     }

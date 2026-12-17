@@ -1,6 +1,8 @@
 package com.ahmed.restaurant_service;
 
 import com.ahmed.restaurant_service.common.dto.ApiResponse;
+import com.ahmed.restaurant_service.dto.CreateMenuItemRequest;
+import com.ahmed.restaurant_service.dto.MenuItemResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;

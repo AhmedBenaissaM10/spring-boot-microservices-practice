@@ -1,4 +1,6 @@
-package com.ahmed.restaurant_service;
+package com.ahmed.restaurant_service.dto;
+
+import com.ahmed.restaurant_service.MenuItem;
 
 import java.math.BigDecimal;
 

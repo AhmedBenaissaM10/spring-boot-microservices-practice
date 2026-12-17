@@ -1,5 +1,7 @@
 package com.ahmed.restaurant_service;
 
+import com.ahmed.restaurant_service.dto.CreateMenuItemRequest;
+import com.ahmed.restaurant_service.dto.MenuItemResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
