@@ -37,6 +37,4 @@ public class RestaurentClient {
             throw new ServiceUnavailableException("Restaurant Service is unavailable", e);
         }
     }
-
-
 }
